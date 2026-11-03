@@ -65,6 +65,7 @@ async def test_mcp_paste_failure_is_not_success(monkeypatch):
 
 def test_spiderfoot_runs_python_directly(monkeypatch):
     commands = []
+    monkeypatch.setattr(debian, "NATIVE_BIN", debian.Path("/nonexistent-native"))
     monkeypatch.setattr(debian, "vm_status", lambda: "running")
     monkeypatch.setattr(debian, "ctl", lambda: "/usr/local/bin/prlctl")
 

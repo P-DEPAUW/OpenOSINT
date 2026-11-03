@@ -38,6 +38,17 @@ DEBIAN_TOOLS: dict[str, ToolSpec] = {
 }
 
 VM = "Debian VM"
+# Native Mac installs of the same tools (pipx/brew/venvs). Preferred over the
+# VM; the VM stays as fallback for a tool that is missing here.
+NATIVE_BIN = Path(
+    os.environ.get("OPENOSINT_NATIVE_TOOLS")
+    or Path.home() / ".local" / "share" / "openosint-tools" / "bin"
+)
+
+
+def native(tool: str) -> str | None:
+    path = NATIVE_BIN / tool
+    return str(path) if path.is_file() and os.access(path, os.X_OK) else None
 GUEST_PATH = "/usr/local/bin:/usr/bin:/bin"
 USERNAME = re.compile(r"[a-zA-Z0-9_.-]{1,64}\Z")
 EMAIL = re.compile(r"[^@\s]{1,64}@[^@\s]{1,190}\.[a-zA-Z]{2,24}\Z")
@@ -114,10 +125,15 @@ def vm_status() -> str:
 
 
 def catalog() -> str:
-    status = vm_status()
-    lines = [f"Debian OSINT: 12 configured tool entries; VM: {status}."]
+    local = {name for name in DEBIAN_TOOLS if native(name)}
+    status = "not needed" if len(local) == len(DEBIAN_TOOLS) else vm_status()
+    lines = [
+        f"OSINT collection: {len(DEBIAN_TOOLS)} tools; "
+        f"{len(local)} native on Mac; Debian VM fallback: {status}."
+    ]
     for name, spec in DEBIAN_TOOLS.items():
-        lines.append(f"- {name} | {spec.kind} | {spec.executable}")
+        where = f"Mac {native(name)}" if name in local else f"Debian {spec.executable}"
+        lines.append(f"- {name} | {spec.kind} | {where}")
     lines.append(
         "Availability is not proof of a successful network lookup. "
         "Live probes require Debian DNS/network access and active-mode permission."
@@ -125,8 +141,32 @@ def catalog() -> str:
     return "\n".join(lines)
 
 
+def _run_native(tool: str, value: str, binary: str) -> str:
+    env = dict(os.environ)
+    env["PATH"] = f"{NATIVE_BIN}{os.pathsep}/opt/homebrew/bin{os.pathsep}{env.get('PATH', '')}"
+    try:
+        result = subprocess.run(
+            [binary, *arguments(tool, value)], capture_output=True, text=True,
+            timeout=180, check=False, env=env, stdin=subprocess.DEVNULL,
+        )
+    except subprocess.TimeoutExpired:
+        return f"{tool}: timed out after 180 seconds; no result verified."
+    except OSError as exc:
+        return f"{tool}: tool launch error ({type(exc).__name__})."
+    out = (result.stdout + "\n" + result.stderr).strip()
+    state = "completed" if result.returncode == 0 else "error"
+    return (
+        f"OSINT tool: {tool} (Mac native)\nTarget: {value}\n"
+        f"Exit status: {result.returncode}\nStatus: {state}\n\n"
+        + (out[:12000] if out else "No tool output; not evidence of no matches.")
+    )
+
+
 def _execute(tool: str, target: str) -> str:
     value = validate(tool, target)
+    binary = native(tool)
+    if binary and os.environ.get("OPENOSINT_FORCE_DEBIAN") != "1":
+        return _run_native(tool, value, binary)
     status = vm_status()
     if status == "stopped" and os.environ.get("OPENOSINT_AUTOSTART_DEBIAN") == "1":
         started = subprocess.run(

@@ -15,6 +15,44 @@ EXPECTED = {
 }
 
 
+@pytest.fixture(autouse=True)
+def _no_native_tools(request, tmp_path, monkeypatch):
+    """VM-path tests run without the Mac-native tool directory."""
+    if "native" not in request.node.name:
+        monkeypatch.setattr(dc, "NATIVE_BIN", tmp_path / "none")
+
+
+def _fake_native(tmp_path, monkeypatch, tools):
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for name in tools:
+        exe = bindir / name
+        exe.write_text("#!/bin/sh\necho native-$0 \"$@\"\n")
+        exe.chmod(0o755)
+    monkeypatch.setattr(dc, "NATIVE_BIN", bindir)
+    return bindir
+
+
+def test_native_tool_preferred_over_vm(tmp_path, monkeypatch):
+    _fake_native(tmp_path, monkeypatch, ["sherlock"])
+    with patch.object(dc, "vm_status", side_effect=AssertionError("VM consulted")):
+        out = dc._execute("sherlock", "dpmadness")
+    assert "Mac native" in out and "native-" in out and "dpmadness" in out
+
+
+def test_native_catalog_skips_vm_when_all_local(tmp_path, monkeypatch):
+    _fake_native(tmp_path, monkeypatch, list(EXPECTED))
+    with patch.object(dc, "vm_status", side_effect=AssertionError("VM consulted")):
+        text = dc.catalog()
+    assert "12 native on Mac" in text and "not needed" in text
+
+
+def test_native_missing_tool_falls_back_to_vm(tmp_path, monkeypatch):
+    _fake_native(tmp_path, monkeypatch, ["sherlock"])
+    monkeypatch.setattr(dc, "vm_status", lambda: "T9 disconnected")
+    assert "Debian unavailable" in dc._execute("maigret", "dpmadness")
+
+
 def test_twelve_real_tools_are_registered():
     assert set(dc.DEBIAN_TOOLS) == EXPECTED
     assert len(dc.DEBIAN_TOOLS) == 12
@@ -51,7 +89,7 @@ def test_catalog_is_read_only_and_lists_all_twelve(monkeypatch):
     monkeypatch.setattr(dc, "vm_status", lambda: "stopped")
     text = dc.catalog()
     assert all(name in text for name in EXPECTED)
-    assert "VM: stopped" in text
+    assert "Debian VM fallback: stopped" in text
 
 
 def test_tool_policy_denies_active_search_by_default(monkeypatch):

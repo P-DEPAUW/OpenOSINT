@@ -1183,7 +1183,11 @@ async def _async_main() -> None:
     # Existing Mac/T9 arrangement: local OSINT always works; optional Debian
     # binaries are reached through the *existing* OSINT bridge when T9 is mounted.
     # No VM is booted merely by opening OpenOSINT.
-    if sys.platform == "darwin" and os.path.ismount("/Volumes/T9"):
+    native_bin = os.path.join(os.path.expanduser("~"), ".local", "share", "openosint-tools", "bin")
+    if sys.platform == "darwin" and os.path.isdir(native_bin):
+        # Native Mac tools win over the Debian bridge shims.
+        os.environ["PATH"] = native_bin + os.pathsep + os.environ.get("PATH", "")
+    elif sys.platform == "darwin" and os.path.ismount("/Volumes/T9"):
         bridge = os.path.join(
             os.path.expanduser("~"), ".config", "h0m3", "osint-debian-bin"
         )
