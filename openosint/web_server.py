@@ -837,6 +837,34 @@ _OPTIONAL_OPERATOR_KEY_ENV: dict[str, str] = {
 }
 
 # Claude tool schemas (one string "input" param per tool)
+# ---- The twelve OSINT tools that run natively on the Mac (Debian VM fallback) ----
+from openosint.tools.debian_collection import DEBIAN_TOOLS as _MAC_TOOLS  # noqa: E402
+from openosint.tools.debian_collection import search as _mac_tool_search  # noqa: E402
+from openosint.tool_policy import mac_tool_name as _mac_tool_name  # noqa: E402
+
+_MAC_KIND_LABEL = {
+    "username": ("Username", "johndoe99"),
+    "email": ("Email address", "name@example.com"),
+    "phone": ("Phone number (E.164)", "+32470000000"),
+    "domain": ("Domain", "example.com"),
+}
+for _tool, _spec in _MAC_TOOLS.items():
+    _label, _ph = _MAC_KIND_LABEL[_spec.kind]
+    _name = _mac_tool_name(_tool)
+    _TOOL_CATALOG.append({
+        "name": _name,
+        "description": f"Run the {_tool} OSINT tool ({_spec.kind}) natively on the Mac.",
+        "input_label": _label,
+        "input_placeholder": _ph,
+        "category": "Mac OSINT",
+        "icon": "🧰",
+        "tool_type": "B",
+        "requires_binary": [],
+        "requires_env": [],
+    })
+    _RUNNERS[_name] = (lambda tool: lambda v, t, keys=None: _mac_tool_search(tool, v))(_tool)
+
+
 _CLAUDE_TOOLS: list[dict] = [
     {
         "name": meta["name"],

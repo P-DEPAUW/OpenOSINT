@@ -234,6 +234,18 @@ A publicly reachable or demo instance can never enable active tools, whatever th
 | `investigate_graph` | inherits | on | Chains tools from a seed; in passive mode it routes only to passive tools. |
 | `investigate_multi` | inherits | on | Runs one agent per target under a shared tool-call cap; passive unless active is enabled. |
 | `list_debian_osint` | passive | on | Read-only list of the twelve existing Debian binaries, no live target probes. |
+| `osint_blackbird` | noisy | **off** | blackbird (username) runs on the Mac and may contact third-party sites from your IP. |
+| `osint_ghunt` | noisy | **off** | ghunt (email) runs on the Mac and may contact third-party sites from your IP. |
+| `osint_holehe` | noisy | **off** | holehe (email) runs on the Mac and may contact third-party sites from your IP. |
+| `osint_ignorant` | noisy | **off** | ignorant (phone) runs on the Mac and may contact third-party sites from your IP. |
+| `osint_maigret` | noisy | **off** | maigret (username) runs on the Mac and may contact third-party sites from your IP. |
+| `osint_phoneinfoga` | noisy | **off** | phoneinfoga (phone) runs on the Mac and may contact third-party sites from your IP. |
+| `osint_sherlock` | noisy | **off** | sherlock (username) runs on the Mac and may contact third-party sites from your IP. |
+| `osint_social_analyzer` | noisy | **off** | social-analyzer (username) runs on the Mac and may contact third-party sites from your IP. |
+| `osint_spiderfoot` | noisy | **off** | spiderfoot (domain) runs on the Mac and may contact third-party sites from your IP. |
+| `osint_subfinder` | noisy | **off** | subfinder (domain) runs on the Mac and may contact third-party sites from your IP. |
+| `osint_theharvester` | noisy | **off** | theHarvester (domain) runs on the Mac and may contact third-party sites from your IP. |
+| `osint_whois` | passive | on | whois (domain) runs on the Mac and may contact third-party sites from your IP. |
 | `scan_host_ports` | touches target | **off** | Opt-in Nmap TCP probes of exactly five ports on an authorized host; disabled by default. |
 | `scrape_url` | touches target | **off** | Bright Data fetches the URL, so the target's server logs a request (from Bright Data's IP, not yours). |
 | `search_abuseipdb` | passive | on | One request to api.abuseipdb.com. |

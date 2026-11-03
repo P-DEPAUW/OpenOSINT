@@ -157,6 +157,24 @@ def set_forced_passive(is_forced: bool) -> contextvars.Token:
     return _force_passive.set(is_forced)
 
 
+def mac_tool_name(tool: str) -> str:
+    """Web/MCP-safe name for one of the twelve native Mac OSINT tools."""
+    return "osint_" + tool.lower().replace("-", "_")
+
+
+def _register_mac_tools() -> None:
+    from openosint.tools.debian_collection import DEBIAN_TOOLS
+
+    for tool, spec in DEBIAN_TOOLS.items():
+        noise = Noise.PASSIVE if tool == "whois" else Noise.NOISY
+        TOOL_POLICY.setdefault(mac_tool_name(tool), ToolPolicy(
+            noise, f"{tool} ({spec.kind}) runs on the Mac and may contact third-party sites from your IP."
+        ))
+
+
+_register_mac_tools()
+
+
 def is_forced_passive() -> bool:
     return _force_passive.get()
 
