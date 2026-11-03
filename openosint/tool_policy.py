@@ -53,6 +53,14 @@ class ToolPolicy:
 
 
 TOOL_POLICY: dict[str, ToolPolicy] = {
+    "list_debian_osint": ToolPolicy(Noise.PASSIVE, "Read-only list of the twelve existing Debian binaries, no live target probes."),
+    "search_debian_osint": ToolPolicy(Noise.NOISY, "Opt-in lookup using an existing Debian OSINT binary. Can contact third-party sites, take up to 120 seconds, or fail if the guest network is unavailable."),
+    "search_greynoise": ToolPolicy(Noise.PASSIVE, "Free community reputation lookup via GreyNoise for public IPs; quota varies."),
+    "file_metadata": ToolPolicy(Noise.PASSIVE, "Reads metadata from a local image/video/PDF with ExifTool; no upload or changes."),
+    "search_certificates": ToolPolicy(Noise.PASSIVE, "Certificate Transparency index query to crt.sh; no target contact."),
+    "search_archive": ToolPolicy(Noise.PASSIVE, "Wayback index search; no target contact; results may be outdated."),
+    "search_lens": ToolPolicy(Noise.TOUCHES_TARGET, "Opt-in SerpApi Google Lens lookup; sends public image URL to a third party and may cause it to fetch that image. Uses an optional SerpApi account key for live matches."),
+    "scan_host_ports": ToolPolicy(Noise.TOUCHES_TARGET, "Opt-in Nmap TCP probes of exactly five ports on an authorized host; disabled by default."),
     "generate_dorks": ToolPolicy(Noise.PASSIVE, "Builds Google search URLs locally; sends nothing."),
     "search_breach": ToolPolicy(Noise.PASSIVE, "One request to haveibeenpwned.com."),
     "search_whois": ToolPolicy(Noise.PASSIVE, "Queries the registry/registrar WHOIS server, not the target."),
@@ -147,6 +155,24 @@ def forced_passive(is_forced: bool = True) -> Iterator[None]:
 
 def set_forced_passive(is_forced: bool) -> contextvars.Token:
     return _force_passive.set(is_forced)
+
+
+def mac_tool_name(tool: str) -> str:
+    """Web/MCP-safe name for one of the twelve native Mac OSINT tools."""
+    return "osint_" + tool.lower().replace("-", "_")
+
+
+def _register_mac_tools() -> None:
+    from openosint.tools.debian_collection import DEBIAN_TOOLS
+
+    for tool, spec in DEBIAN_TOOLS.items():
+        noise = Noise.PASSIVE if tool == "whois" else Noise.NOISY
+        TOOL_POLICY.setdefault(mac_tool_name(tool), ToolPolicy(
+            noise, f"{tool} ({spec.kind}) runs on the Mac and may contact third-party sites from your IP."
+        ))
+
+
+_register_mac_tools()
 
 
 def is_forced_passive() -> bool:

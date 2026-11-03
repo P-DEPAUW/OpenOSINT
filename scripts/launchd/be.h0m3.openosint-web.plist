@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>OLLAMA_HOST</key>
+		<string>http://127.0.0.1:11434</string>
+		<key>OPENOSINT_ALLOWED_HOSTS</key>
+		<string>mac-air.tail944995.ts.net,mac-air.tail944995.ts.net:8447,127.0.0.1,localhost</string>
+		<key>OPENOSINT_ALLOW_ACTIVE</key>
+		<string>1</string>
+		<key>OPENOSINT_TRUSTED_PROXY</key>
+		<string>1</string>
+		<key>PATH</key>
+		<string>$HOME/.local/share/openosint-tools/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+	<key>KeepAlive</key>
+	<true/>
+	<key>Label</key>
+	<string>be.h0m3.openosint-web</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>$HOME/Developer/OpenOSINT/.venv/bin/openosint</string>
+		<string>web</string>
+		<string>--host</string>
+		<string>127.0.0.1</string>
+		<string>--port</string>
+		<string>8096</string>
+		<string>--no-browser</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>$HOME/Library/Logs/openosint-web.log</string>
+	<key>StandardOutPath</key>
+	<string>$HOME/Library/Logs/openosint-web.log</string>
+	<key>WorkingDirectory</key>
+	<string>$HOME/Developer/OpenOSINT</string>
+</dict>
+</plist>

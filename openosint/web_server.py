@@ -48,10 +48,15 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
+from openosint import __version__ as _VERSION
 from openosint.agent import default_anthropic_model
 from openosint.brightdata import BRIGHTDATA_LINK_WEB
-from openosint.env import load_env_or_exit
-from openosint.tools.generate_dorks import run_dork_osint
+from openosint.config_store import config_path, read_config, validate_pair, write_config
+from openosint.env import load_env_or_exit, mark_saved, value_source
+from openosint.paths import home_dir
+from openosint.regexes import EMAIL_FIND_RE
+from openosint.request_guard import RequestGuardMiddleware
+from openosint.settings_catalog import SAVEABLE_NAMES, SETTING_NAMES, public_catalog
 from openosint.tool_policy import (
     ENV_ALLOW_ACTIVE,
     TOOL_POLICY,
@@ -60,12 +65,13 @@ from openosint.tool_policy import (
     disabled_result,
     env_allows_active,
     filter_definitions,
+    forced_passive,
+    is_forced_passive,
     is_tool_enabled,
     label,
     max_tool_calls,
-    forced_passive,
-    is_forced_passive,
 )
+from openosint.tools.generate_dorks import run_dork_osint
 from openosint.tools.scrape_url import run_scrape_url_osint
 from openosint.tools.search_abuseipdb import run_abuseipdb_osint
 from openosint.tools.search_breach import run_breach_osint
@@ -86,14 +92,8 @@ from openosint.tools.search_shodan import run_shodan_osint
 from openosint.tools.search_username import run_username_osint
 from openosint.tools.search_virustotal import run_virustotal_osint
 from openosint.tools.search_whois import run_whois_osint
-from openosint import __version__ as _VERSION
-from openosint.config_store import config_path, read_config, validate_pair, write_config
-from openosint.env import mark_saved, value_source
-from openosint.paths import home_dir
-from openosint.regexes import EMAIL_FIND_RE
-from openosint.request_guard import RequestGuardMiddleware
-from openosint.settings_catalog import SAVEABLE_NAMES, SETTING_NAMES, public_catalog
 from openosint.utils import find_binary
+
 _ROOT = Path(__file__).parent.parent
 
 # Web assets: prefer the package-relative path (pip install) with project-root fallback (dev/editable)
@@ -760,7 +760,7 @@ _TOOL_CATALOG: list[dict] = [
     {
         "name": "search_footprint",
         "description": (
-            "Collect a target's public search-engine footprint via Bright Data SERP API. "
+            "Collect public search-engine results using Bright Data or existing free SerpApi credits. "
             "Detects entity type (email, username, domain, phone, or full name) and runs "
             "entity-type-aware Google queries, returning ECG nodes/edges for discovered profiles."
         ),
@@ -770,11 +770,8 @@ _TOOL_CATALOG: list[dict] = [
         "icon": "👣",
         "tool_type": "A",
         "requires_binary": [],
-        "requires_env": ["BRIGHTDATA_API_KEY", "BRIGHTDATA_SERP_ZONE"],
-        "env_hints": {
-            "BRIGHTDATA_API_KEY": BRIGHTDATA_LINK_WEB,
-            "BRIGHTDATA_SERP_ZONE": "Your Bright Data SERP zone name",
-        },
+        "requires_env": [],
+        "env_hints": {},
     },
 ]
 
@@ -840,6 +837,34 @@ _OPTIONAL_OPERATOR_KEY_ENV: dict[str, str] = {
 }
 
 # Claude tool schemas (one string "input" param per tool)
+# ---- The twelve OSINT tools that run natively on the Mac (Debian VM fallback) ----
+from openosint.tools.debian_collection import DEBIAN_TOOLS as _MAC_TOOLS  # noqa: E402
+from openosint.tools.debian_collection import search as _mac_tool_search  # noqa: E402
+from openosint.tool_policy import mac_tool_name as _mac_tool_name  # noqa: E402
+
+_MAC_KIND_LABEL = {
+    "username": ("Username", "johndoe99"),
+    "email": ("Email address", "name@example.com"),
+    "phone": ("Phone number (E.164)", "+32470000000"),
+    "domain": ("Domain", "example.com"),
+}
+for _tool, _spec in _MAC_TOOLS.items():
+    _label, _ph = _MAC_KIND_LABEL[_spec.kind]
+    _name = _mac_tool_name(_tool)
+    _TOOL_CATALOG.append({
+        "name": _name,
+        "description": f"Run the {_tool} OSINT tool ({_spec.kind}) natively on the Mac.",
+        "input_label": _label,
+        "input_placeholder": _ph,
+        "category": "Mac OSINT",
+        "icon": "🧰",
+        "tool_type": "B",
+        "requires_binary": [],
+        "requires_env": [],
+    })
+    _RUNNERS[_name] = (lambda tool: lambda v, t, keys=None: _mac_tool_search(tool, v))(_tool)
+
+
 _CLAUDE_TOOLS: list[dict] = [
     {
         "name": meta["name"],
