@@ -5,6 +5,7 @@ import SwiftUI
   TabView {
    NavigationStack { BronnenView() }.tabItem {Label("Bronnen",systemImage:"books.vertical")}
    NavigationStack { Register() }.tabItem {Label("Domein",systemImage:"globe")}
+   NavigationStack { SourcePreferences() }.tabItem {Label("Instellingen",systemImage:"gearshape")}
   }.preferredColorScheme(.dark).tint(.cyan)
  }
  }
@@ -25,6 +26,8 @@ struct Bron: Identifiable, Codable {
     let license: String?, stars: Int?, days_since_push: Int?, updated: String?, verified: String
 }
 struct BronnenView: View {
+    @AppStorage("source.github.enabled") private var githubEnabled = true
+    @AppStorage("source.apis.enabled") private var apisEnabled = true
     @State private var onderwerp = "geocoding"
     @State private var bronnen: [Bron] = []
     @State private var fouten: [String] = []
@@ -35,9 +38,13 @@ struct BronnenView: View {
     var body: some View {
         Form {
             Section {
+                ScanGlobe(searching: bezig)
+                    .listRowBackground(Color.black)
+            }
+            Section {
                 Picker("Onderwerp", selection: $onderwerp) { ForEach(Config.onderwerpen, id: \.self) { Text($0) } }
                     .font(.title3).accessibilityIdentifier("onderwerp").disabled(bezig).onChange(of:onderwerp) { bronnen=[]; fouten=[]; noot=nil }
-                Button(bezig ? "Bezig…" : "Zoek openbare bronnen", action: zoek).controlSize(.large).disabled(bezig).accessibilityIdentifier("zoekBronnen")
+                Button(bezig ? "Bezig…" : "Zoek openbare bronnen", action: zoek).controlSize(.large).disabled(bezig || (!githubEnabled && !apisEnabled)).accessibilityIdentifier("zoekBronnen")
                 if !fouten.isEmpty { Text(fouten.joined(separator: " · ")).foregroundStyle(Kleur.accent).accessibilityIdentifier("bronFout") }
             } footer: {
                 Text(noot ?? "Bronnen: GitHub-zoekopdracht en APIs.guru-catalogus. Enkel openbare software-onderwerpen.").foregroundStyle(.secondary)
@@ -61,6 +68,8 @@ struct BronnenView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .background(Color.black)
         .navigationTitle("Bronnen zoeken")
     }
 
@@ -79,22 +88,24 @@ struct BronnenView: View {
         Task {
             defer { bezig=false }
             var items=[Bron]()
-            do {
+            if githubEnabled { do {
                 let j=try await fetch("https://api.github.com/search/repositories?q="+topic+" archived:false&sort=stars&per_page=5")
                 guard let repos=j["items"] as? [[String:Any]] else {throw URLError(.cannotParseResponse)}
                 for r in repos {
                     guard let n=r["full_name"] as? String,let u=r["html_url"] as? String,u.hasPrefix("https://github.com/") else {continue}
                     items.append(Bron(source:"GitHub",name:n,url:u,license:(r["license"] as? [String:Any])?["spdx_id"] as? String,stars:r["stargazers_count"] as? Int,days_since_push:nil,updated:r["pushed_at"] as? String,verified:"repository metadata"))
                 }
-            } catch { fouten.append("GitHub tijdelijk niet beschikbaar") }
-            do {
+                BronStatus.gelukt("github")
+            } catch { BronStatus.fout("github"); fouten.append("GitHub tijdelijk niet beschikbaar") } }
+            if apisEnabled { do {
                 let j=try await fetch("https://api.apis.guru/v2/list.json")
                 for k in j.keys.sorted() {
                     guard let r=j[k] as? [String:Any],let v=r["preferred"] as? String,let versions=r["versions"] as? [String:[String:Any]],let a=versions[v],let info=a["info"] as? [String:Any],let n=info["title"] as? String, (k+" "+n).lowercased().contains(topic=="geocoding" ? "geocod":topic),let u=a["swaggerUrl"] as? String,u.hasPrefix("https://api.apis.guru/v2/specs/") else {continue}
                     items.append(Bron(source:"APIs.guru",name:n,url:u,license:(info["license"] as? [String:Any])?["name"] as? String,stars:nil,days_since_push:nil,updated:a["updated"] as? String,verified:"catalog metadata"))
                     if items.count>=10 {break}
                 }
-            } catch {fouten.append("APIs.guru tijdelijk niet beschikbaar")}
+                BronStatus.gelukt("apis")
+            } catch {BronStatus.fout("apis"); fouten.append("APIs.guru tijdelijk niet beschikbaar")} }
             guard onderwerp==topic else{return}
             let defaults=UserDefaults.standard
             if !items.isEmpty {
@@ -111,6 +122,12 @@ struct BronnenView: View {
     }
 }
 func fetch(_ s:String) async throws -> [String:Any] {
+ #if DEBUG
+ // Only the UI test slows the actual network request so the scan is observable.
+ if ProcessInfo.processInfo.environment["OPENOSINT_UI_TEST_CAPTURE"] == "1" {
+  try await Task.sleep(for: .seconds(3))
+ }
+ #endif
  guard let u=URL(string:s) else {throw URLError(.badURL)}
  let (data,r)=try await URLSession.shared.data(for:URLRequest(url:u,timeoutInterval:18))
  guard (r as? HTTPURLResponse)?.statusCode==200,let j=try JSONSerialization.jsonObject(with:data) as? [String:Any] else {throw URLError(.badServerResponse)}
@@ -122,6 +139,9 @@ struct Register:View {
  @State var busy=false
  var body:some View {
  Form {
+  Section {
+   ScanGlobe(searching: busy).listRowBackground(Color.black)
+  }
   Section {
    TextField("example.com",text:$domain).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("domain")
    Button("Opzoeken"){
@@ -139,11 +159,12 @@ struct Register:View {
        return label+" "+String(date.prefix(10))
       }
       result=([name.lowercased()]+lines).joined(separator:"\n")
-     } catch {result="Geen registergegevens beschikbaar voor "+d}
+      BronStatus.gelukt("rdap")
+     } catch {BronStatus.fout("rdap"); result="Geen registergegevens beschikbaar voor "+d}
     }
    }.disabled(busy)
   } header:{Text("Publiek domeinregister")} footer:{Text("Alleen de ingevoerde openbare domeinnaam gaat via rdap.org naar het register.")}
   Text(result).accessibilityIdentifier("register").textSelection(.enabled)
- }.navigationTitle("Domein")
+ }.scrollContentBackground(.hidden).background(Color.black).navigationTitle("Domein")
  }
 }
