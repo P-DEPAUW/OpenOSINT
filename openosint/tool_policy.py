@@ -53,6 +53,7 @@ class ToolPolicy:
 
 
 TOOL_POLICY: dict[str, ToolPolicy] = {
+    "find_public_sources": ToolPolicy(Noise.PASSIVE, "Public topics via GitHub and APIs.guru."),
     "list_debian_osint": ToolPolicy(Noise.PASSIVE, "Read-only list of the twelve existing Debian binaries, no live target probes."),
     "search_debian_osint": ToolPolicy(Noise.NOISY, "Opt-in lookup using an existing Debian OSINT binary. Can contact third-party sites, take up to 120 seconds, or fail if the guest network is unavailable."),
     "search_greynoise": ToolPolicy(Noise.PASSIVE, "Free community reputation lookup via GreyNoise for public IPs; quota varies."),
