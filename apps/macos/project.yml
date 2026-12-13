@@ -1,0 +1,44 @@
+name: OpenOSINTMac
+options:
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  OpenOSINT:
+    type: application
+    platform: macOS
+    sources: [Sources, Resources]
+    settings:
+      base:
+        PRODUCT_NAME: OpenOSINT
+        PRODUCT_BUNDLE_IDENTIFIER: be.depauw.OpenOSINT
+        DEVELOPMENT_TEAM: ACNFFZ59LK
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: OpenOSINT
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+    info:
+      path: Info.plist
+      properties:
+        CFBundleIconFile: AppIcon
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  OpenOSINTUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [UITests]
+    dependencies:
+      - target: OpenOSINT
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: be.depauw.OpenOSINT.uitests
+        DEVELOPMENT_TEAM: ACNFFZ59LK
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: OpenOSINT
