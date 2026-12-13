@@ -1,0 +1,39 @@
+name: OpenOSINT
+options:
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: ACNFFZ59LK
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  OpenOSINT:
+    platform: iOS
+    type: application
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: be.depauw.OpenOSINT
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  OpenOSINTUITests:
+    platform: iOS
+    type: bundle.ui-testing
+    sources: [Tests]
+    dependencies:
+      - target: OpenOSINT
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: be.depauw.OpenOSINT.uitests
+        TEST_TARGET_NAME: OpenOSINT
+schemes:
+  OpenOSINT:
+    build:
+      targets:
+        OpenOSINT: all
+        OpenOSINTUITests: [test]
+    test:
+      targets: [OpenOSINTUITests]
