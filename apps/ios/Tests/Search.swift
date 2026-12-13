@@ -9,8 +9,12 @@ final class Search:XCTestCase {
   capture("OpenOSINT-scan")
   XCTAssertTrue(app.staticTexts["bronTeller"].waitForExistence(timeout:50))
   XCTAssertTrue(app.staticTexts["scanIdle"].exists)
-  app.tabBars.buttons["Domein"].tap()
-  let d=app.textFields["domain"];d.tap();d.typeText("example.com")
+  let domainTab=app.tabBars.buttons["Domein"]
+  domainTab.tap()
+  let d=app.textFields["domain"]
+  if !d.waitForExistence(timeout:3) { domainTab.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap() }
+  XCTAssertTrue(d.waitForExistence(timeout:8))
+  d.tap();d.typeText("example.com")
   app.buttons["Opzoeken"].tap()
   let found=NSPredicate(format:"label BEGINSWITH 'example.com'")
   expectation(for:found,evaluatedWith:app.staticTexts["register"])
